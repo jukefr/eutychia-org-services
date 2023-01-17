@@ -1,0 +1,4 @@
+*/5 * * * * docker exec -u www-data cloudeutychiaorg_web_1 php cron.php
+*/5 * * * * rm -rf /home/k/services/code.eutychia.org/logs/**/*.log
+*/5 * * * * rm -rf /home/k/services/social.eutychia.org/data/mastodon_logs*/**/*.log
+*/5 * * * * rm -rf /home/k/services/video.eutychia.org/data/peertube/data/logs/*.log

@@ -1,0 +1,43 @@
+version: '3.9'
+
+x-networks: &networks
+  networks:
+    - ac-network
+
+x-ac-shared-conf: &ac-shared-conf
+  <<: *networks
+  working_dir: /azerothcore
+  image: acore/ac-wotlk-worldserver:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+  environment:
+    DBLIST: WORLD2
+    DB_WORLD_NAME: acore_world2
+    DB_WORLD2_CONF: "MYSQL_USER='root'; MYSQL_PASS='password'; MYSQL_HOST='ac-database'; MYSQL_PORT='3306';"
+  depends_on:
+    ac-database:
+      condition: service_healthy
+
+services:
+  ac-worldserver-2:
+    <<: *ac-shared-conf
+    stdin_open: true
+    tty: true
+    restart: unless-stopped
+    privileged: true
+    ports:
+      - ${DOCKER_WORLD_EXTERNAL_PORT:-8086}:8085
+      - ${DOCKER_SOAP_EXTERNAL_PORT:-7879}:7878
+    networks:
+      - ac-network
+    volumes_from:
+      - ac-client-data:ro
+
+  ac-db-import-2:
+    <<: *ac-shared-conf
+    command: ./acore.sh db-assembler import-all
+    profiles: [db-import]
+    depends_on:
+      ac-database:
+        condition: service_healthy
+
+networks:
+  ac-network:

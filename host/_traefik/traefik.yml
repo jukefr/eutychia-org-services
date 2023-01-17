@@ -1,0 +1,58 @@
+log:
+  level: DEBUG
+
+api:
+  insecure: true
+
+serversTransport:
+  insecureSkipVerify: false
+
+providers:
+  docker:
+    exposedByDefault: false
+
+metrics:
+  prometheus:
+    buckets:
+      - 0.1
+      - 0.3
+      - 1.2
+      - 5.0
+
+entrypoints:
+  web:
+    address: ":80"
+    forwardedHeaders:
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.8.0.2/32"
+  peertube_streaming:
+    address: ":1935"
+    forwardedHeaders:
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.8.0.2/32"
+  azerothcore_world:
+    address: ":8085"
+    forwardedHeaders:
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.8.0.2/32"
+  azerothcore_login:
+    address: ":3724"
+    forwardedHeaders:
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.8.0.2/32"
+  minecraft:
+    address: ":25565"
+    forwardedHeaders:
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.8.0.2/32"
+  gitlab_ssh:
+    address: ":2222"
+    forwardedHeaders:
+      trustedIPs:
+        - "127.0.0.1/32"
+        - "10.8.0.2/32"

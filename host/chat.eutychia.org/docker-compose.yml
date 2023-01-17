@@ -1,0 +1,87 @@
+version: "3.3"
+services:
+  postgres:
+    image: postgres:14
+    restart: always
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+    volumes:
+      - "${SERVICE_CHAT_PATH_DATA:-./data}/postgres:/var/lib/postgresql/data"
+    environment:
+      - POSTGRES_HOST_AUTH_METHOD=trust
+      - POSTGRES_INITDB_ARGS=--encoding=UTF-8 --lc-collate=C --lc-ctype=C
+    logging:
+      driver: none
+    networks:
+      - internal
+  web:
+    image: vectorim/element-web:latest
+    restart: always
+    depends_on:
+      - synapse
+      - postgres
+    volumes:
+      - ./element-config.json:/app/config.json
+    logging:
+      driver: none
+    networks:
+      - internal
+      - external
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.http.routers.web-chateutychiaorg.entrypoints=web"
+      - "traefik.http.routers.web-chateutychiaorg.rule=Host(`chat.eutychia.org`)"
+  synapse:
+    image: matrixdotorg/synapse:latest
+    restart: always
+    depends_on:
+      - postgres
+    environment:
+      - SYNAPSE_NO_TLS=true
+    volumes:
+      - "${SERVICE_CHAT_PATH_DATA:-./data}/synapse:/data"
+    networks:
+      - internal
+      - external
+    logging:
+      driver: none
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.http.routers.synapse-chateutychiaorg.entrypoints=web"
+      - "traefik.http.routers.synapse-chateutychiaorg.rule=Host(`chat.eutychia.org`)&&(PathPrefix(`/_synapse/client/`)||PathPrefix(`/_matrix/`)||PathPrefix(`/.well-known/`))"
+  matrix-puppet-discord:
+    image: registry.gitlab.com/mx-puppet/discord/mx-puppet-discord:latest
+    restart: always
+    depends_on:
+      - synapse
+    networks:
+      - internal
+      - external
+    volumes:
+      - "./config.discord.yaml:/data/config.yaml"
+      - "./discord-registration.yaml:/data/discord-registration.yaml"
+      - "./database.discord.db:/data/database.db"
+    logging:
+      driver: none
+  matrix-puppet-slack:
+    image: registry.gitlab.com/mx-puppet/slack/mx-puppet-slack:latest
+    restart: always
+    depends_on:
+      - synapse
+    networks:
+      - internal
+      - external
+    volumes:
+      - "./config.slack.yaml:/data/config.yaml"
+      - "./slack-registration.yaml:/data/slack-registration.yaml"
+      - "./database.slack.db:/data/database.db"
+    logging:
+      driver: none
+
+networks:
+  internal:
+    internal: true
+  external:
+    external: true

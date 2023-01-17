@@ -1,0 +1,22 @@
+version: '3'
+
+services:
+  static:
+    image: registry.eutychia.org/kay/static-server/main:latest
+    restart: always
+    volumes:
+      - './public:/workspace/public'
+    networks:
+      - external
+    logging:
+      driver: none
+    environment:
+      - PREFIX=/static
+    labels:
+      - 'traefik.enable=true'
+      - 'traefik.docker.network=external'
+      - 'traefik.http.routers.static-eutychiaorg.entrypoints=web'
+      - 'traefik.http.routers.static-eutychiaorg.rule=Host(`eutychia.org`)&&PathPrefix(`/static/`)'
+networks:
+  external:
+    external: true

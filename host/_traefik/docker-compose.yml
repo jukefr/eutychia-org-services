@@ -1,0 +1,100 @@
+---
+version: "3"
+
+services:
+  traefik:
+    image: traefik:latest
+    restart: always
+    ports:
+      - "80:80" # main load balancer
+      - "1935:1935" # peertube stream
+      - "8085:8085" # azerothcore world
+      - "3724:3724" # azerothcore login
+      - "25565:25565" # minecraft
+      - "2222:2222" # gitlab ssh
+      - "8080:8080" # dashboard
+    volumes:
+      - "./traefik.yml:/etc/traefik/traefik.yml"
+      - /var/run/docker.sock:/var/run/docker.sock
+    networks:
+      - external
+    env_file:
+      - .env
+
+  # prometheus:
+  #   image: prom/prometheus
+  #   restart: always
+  #   volumes:
+  #     - ./prometheus/:/etc/prometheus/
+  #     - prometheus_data:/prometheus
+  #   command:
+  #     - "--config.file=/etc/prometheus/prometheus.yml"
+  #     - "--storage.tsdb.path=/prometheus"
+  #     - "--web.console.libraries=/usr/share/prometheus/console_libraries"
+  #     - "--web.console.templates=/usr/share/prometheus/consoles"
+  #   networks:
+  #     - internal
+  #     - external
+  #   extra_hosts:
+  #     - "host.docker.internal:host-gateway"
+
+  # grafana:
+  #   image: grafana/grafana
+  #   restart: always
+  #   depends_on:
+  #     - prometheus
+  #   volumes:
+  #     - grafana_data:/var/lib/grafana
+  #     - ./grafana/provisioning/:/etc/grafana/provisioning/
+  #   env_file:
+  #     - ./grafana/config.monitoring
+  #   networks:
+  #     - internal
+  #     - external
+  #   ports:
+  #     - "3000:3000"
+
+  # cadvisor:
+  #   image: gcr.io/cadvisor/cadvisor:latest
+  #   restart: always
+  #   volumes:
+  #     - /:/rootfs:ro
+  #     - /var/run:/var/run:rw
+  #     - /sys:/sys:ro
+  #     - /var/lib/docker/:/var/lib/docker:ro
+  #   depends_on:
+  #     - redis
+  #   networks:
+  #     - internal
+  #     - external
+  #   command:
+  #     - "-docker_only=true"
+  # redis:
+  #   image: redis:latest
+  #   restart: always
+  #   networks:
+  #     - internal
+  # node-exporter:
+  #   image: prom/node-exporter:latest
+  #   restart: always
+  #   networks:
+  #     - internal
+  #     - external
+  #   volumes:
+  #     - /proc:/host/proc:ro
+  #     - /sys:/host/sys:ro
+  #     - /:/rootfs:ro
+  #   command:
+  #     - "--path.procfs=/host/proc"
+  #     - "--path.rootfs=/rootfs"
+  #     - "--path.sysfs=/host/sys"
+  #     - "--collector.filesystem.mount-points-exclude=^/(sys|proc|dev|host|etc)($$|/)"
+networks:
+  external:
+    external: true
+  internal:
+    internal: true
+
+volumes:
+  prometheus_data: {}
+  grafana_data: {}

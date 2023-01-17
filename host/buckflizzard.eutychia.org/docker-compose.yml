@@ -1,0 +1,137 @@
+version: "3.9"
+
+# extension field: https://docs.docker.com/compose/compose-file/compose-file-v3/#extension-fields
+x-ac-shared-conf: &ac-shared-conf
+  working_dir: /azerothcore
+  environment:
+    DB_AUTH_CONF: "MYSQL_USER='root'; MYSQL_PASS='password'; MYSQL_HOST='ac-database'; MYSQL_PORT='3306';"
+    DB_CHARACTERS_CONF: "MYSQL_USER='root'; MYSQL_PASS='password'; MYSQL_HOST='ac-database'; MYSQL_PORT='3306';"
+    DB_WORLD_CONF: "MYSQL_USER='root'; MYSQL_PASS='password'; MYSQL_HOST='ac-database'; MYSQL_PORT='3306';"
+  depends_on:
+    ac-database:
+      condition: service_healthy
+
+services:
+  ac-database:
+    networks:
+      - internal
+    image: mysql:8.0
+    restart: unless-stopped
+    cap_add:
+      - SYS_NICE # CAP_SYS_NICE
+    environment:
+      - MYSQL_ROOT_PASSWORD=${DOCKER_DB_ROOT_PASSWORD:-password}
+    volumes:
+      - type: volume
+        source: ac-database
+        target: /var/lib/mysql
+    healthcheck:
+      test: '/usr/bin/mysql --user=root --password=$$MYSQL_ROOT_PASSWORD --execute "SHOW DATABASES;"'
+      interval: 2s
+      timeout: 20s
+      retries: 10
+
+  ac-worldserver:
+    <<: *ac-shared-conf
+    networks:
+      - internal
+      - external
+    stdin_open: true
+    tty: true
+    image: acore/ac-wotlk-worldserver:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+    restart: unless-stopped
+    privileged: true
+    user: ${DOCKER_USER:-acore}
+    volumes:
+      - ./scripts/lua:/azerothcore/env/dist/bin/lua_scripts/scripts
+    volumes_from:
+      - ac-client-data:ro
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.tcp.routers.ac-worldserver-gamingeutychiaorg.entrypoints=azerothcore_world"
+      - "traefik.tcp.routers.ac-worldserver-gamingeutychiaorg.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.ac-worldserver-gamingeutychiaorg.service=ac-worldserver-gamingeutychiaorg"
+      - "traefik.tcp.services.ac-worldserver-gamingeutychiaorg.loadbalancer.server.port=8085"
+  ac-authserver:
+    <<: *ac-shared-conf
+    networks:
+      - internal
+      - external
+    tty: true
+    image: acore/ac-wotlk-authserver:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+    restart: unless-stopped
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.tcp.routers.ac-authserver-gamingeutychiaorg.entrypoints=azerothcore_login"
+      - "traefik.tcp.routers.ac-authserver-gamingeutychiaorg.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.ac-authserver-gamingeutychiaorg.service=ac-authserver-gamingeutychiaorg"
+      - "traefik.tcp.services.ac-authserver-gamingeutychiaorg.loadbalancer.server.port=3724"
+
+  ac-eluna-ts-dev:
+    networks:
+      - internal
+    image: acore/eluna-ts:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+    command: sh -c "cd /eluna-ts/src && npm install && cd /eluna-ts && npm run build:lib && npm run dev"
+    volumes:
+      # from typescript
+      - ./scripts/typescript:/eluna-ts/src/
+      # to lua
+      - ./scripts/lua:/eluna-ts/dist/
+
+  ac-client-data:
+    networks:
+      - internal
+    image: acore/ac-wotlk-client-data:${DOCKER_IMAGE_TAG:-master}
+    volumes:
+      - /azerothcore/env/dist/data
+
+  ac-db-import:
+    <<: *ac-shared-conf
+    networks:
+      - internal
+    image: acore/ac-wotlk-worldserver:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+    command: ./acore.sh db-assembler import-all
+    profiles: [db-import]
+
+  ac-dev-server:
+    <<: *ac-shared-conf
+    tty: true
+    image: acore/ac-wotlk-dev-server:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+    profiles: [dev]
+    volumes:
+      - ac-dev-server:/azerothcore
+
+  ac-dev-tools:
+    <<: *ac-shared-conf
+    networks:
+      - internal
+    image: acore/ac-wotlk-tools:${DOCKER_IMAGE_TAG:-master} # name of the generated image after built locally
+    user: root
+    working_dir: /azerothcore/env/client/
+    volumes:
+      - ${DOCKER_CLIENT_DATA_FOLDER:-./var/client}:/azerothcore/env/client/Data
+      - ${DOCKER_VOL_TOOLS_DBC:-./var/extractors/dbc}:/azerothcore/env/client/dbc
+      - ${DOCKER_VOL_TOOLS_MAPS:-./var/extractors/maps}:/azerothcore/env/client/maps
+      - ${DOCKER_VOL_TOOLS_VMAPS:-./var/extractors/vmaps}:/azerothcore/env/client/vmaps
+      - ${DOCKER_VOL_TOOLS_MMAPS:-./var/extractors/mmaps}:/azerothcore/env/client/mmaps
+    profiles: [dev]
+
+  phpmyadmin:
+    networks:
+      - internal
+    image: phpmyadmin
+    environment:
+      - PMA_ARBITRARY=1
+    profiles: [dev]
+
+volumes:
+  ac-database:
+  ac-dev-server:
+
+networks:
+  external:
+    external: true
+  internal:
+    internal: true

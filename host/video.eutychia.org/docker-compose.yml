@@ -1,0 +1,77 @@
+version: "3"
+services:
+  postgres:
+    restart: always
+    image: postgres:14
+    environment:
+      - "POSTGRES_HOST_AUTH_METHOD=trust"
+      - "POSTGRES_DB=peertube"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+    volumes:
+      - "${SERVICE_VIDEO_PATH_DATA:-./data}/postgres:/var/lib/postgresql/data"
+    logging:
+      driver: none
+    networks:
+      - internal
+  web:
+    image: chocobozzz/peertube:production-bullseye
+    env_file:
+      - .env
+    volumes:
+      - assets:/app/client/dist
+      - "${SERVICE_VIDEO_PATH_DATA:-./data}/peertube/data:/data"
+      - "${SERVICE_VIDEO_PATH_DATA:-./data}/peertube/config:/config"
+    depends_on:
+      - postgres
+      - redis
+      - postfix
+    restart: "always"
+    logging:
+      driver: none
+    networks:
+      - internal
+      - external
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+
+      - "traefik.tcp.routers.streaming-videoeutychiaorg.entrypoints=peertube_streaming"
+      - "traefik.tcp.routers.streaming-videoeutychiaorg.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.streaming-videoeutychiaorg.service=streaming-videoeutychiaorg"
+      - "traefik.tcp.services.streaming-videoeutychiaorg.loadbalancer.server.port=1935"
+
+      - "traefik.http.routers.web-videoeutychiaorg.entrypoints=web"
+      - "traefik.http.routers.web-videoeutychiaorg.rule=Host(`video.eutychia.org`)"
+      - "traefik.http.routers.web-videoeutychiaorg.service=web-videoeutychiaorg"
+      - "traefik.http.services.web-videoeutychiaorg.loadbalancer.server.port=9000"
+  redis:
+    image: redis:6-alpine
+    volumes:
+      - "${SERVICE_VIDEO_PATH_DATA:-./data}/redis:/data"
+    restart: "always"
+    logging:
+      driver: none
+    networks:
+      - internal
+  postfix:
+    image: mwader/postfix-relay:latest
+    env_file:
+      - .env
+    volumes:
+      - "${SERVICE_VIDEO_PATH_DATA:-./data}/postfix:/etc/opendkim/keys"
+    restart: "always"
+    logging:
+      driver: none
+    networks:
+      - internal
+      - external
+
+networks:
+  external:
+    external: true
+  internal:
+    internal: true
+
+volumes:
+  assets:

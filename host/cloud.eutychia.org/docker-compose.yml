@@ -1,0 +1,37 @@
+version: "3"
+services:
+  postgres:
+    restart: always
+    image: postgres:14
+    environment:
+      - "POSTGRES_HOST_AUTH_METHOD=trust"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+    volumes:
+      - "${SERVICE_CLOUD_PATH_DATA:-./data}/postgres:/var/lib/postgresql/data"
+    logging:
+      driver: none
+    networks:
+      - internal
+  web:
+    image: nextcloud:latest
+    restart: always
+    links:
+      - postgres
+    volumes:
+      - "${SERVICE_CLOUD_PATH_DATA:-./data}/nextcloud:/var/www/html"
+    logging:
+      driver: none
+    networks:
+      - internal
+      - external
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.http.routers.web-cloudeutychiaorg.entrypoints=web"
+      - "traefik.http.routers.web-cloudeutychiaorg.rule=Host(`cloud.eutychia.org`)"
+networks:
+  internal:
+    internal: true
+  external:
+    external: true

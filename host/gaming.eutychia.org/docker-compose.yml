@@ -1,0 +1,33 @@
+version: "3"
+
+services:
+  mc:
+    image: itzg/minecraft-server
+    user: 1000:1000
+    environment:
+      EULA: "TRUE"
+      TYPE: "PURPUR"
+      VERSION: "1.18"
+      JVM_XX_OPTS: "-Dlog4j2.formatMsgNoLookups=true -Dlog4j.configurationFile=/fuckdockervolumes/log4j2.xml"
+      USE_AIKAR_FLAGS: "true"
+    restart: unless-stopped
+    volumes:
+      - "${SERVICE_GAMING_PATH_DATA:-./data}:/data"
+      - "./log4j2.xml:/fuckdockervolumes/log4j2.xml"
+      - "/etc/timezone:/etc/timezone:ro"
+      - "/etc/localtime:/etc/localtime:ro"
+    logging:
+      driver: none
+    networks:
+      - external
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.tcp.routers.mc-gamingeutychiaorg.entrypoints=minecraft"
+      - "traefik.tcp.routers.mc-gamingeutychiaorg.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.mc-gamingeutychiaorg.service=mc-gamingeutychiaorg"
+      - "traefik.tcp.services.mc-gamingeutychiaorg.loadbalancer.server.port=25565"
+
+networks:
+  external:
+    external: true

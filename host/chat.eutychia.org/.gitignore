@@ -1,0 +1,11 @@
+.env
+element-config.json
+data
+
+config.discord.yaml
+discord-registration.yaml
+database.discord.db
+
+config.slack.yaml
+slack-registration.yaml
+database.slack.db

@@ -1,0 +1,70 @@
+---
+version: "3"
+services:
+  app:
+    image: registry.eutychia.org/kay/pixelfed/main
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - "${SERVICE_PHOTO_PATH_DATA:-./data}/pixelfed:/var/www/storage"
+      - app-bootstrap:/var/www/bootstrap
+      - "./.env:/var/www/.env"
+    networks:
+      - external
+      - internal
+    depends_on:
+      - db
+      - redis
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+      - "traefik.http.routers.app-photoeutychiaorg.entrypoints=web"
+      - "traefik.http.routers.app-photoeutychiaorg.rule=Host(`photo.eutychia.org`)"
+
+  worker:
+    image: registry.eutychia.org/kay/pixelfed/main
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - "${SERVICE_PHOTO_PATH_DATA:-./data}/pixelfed:/var/www/storage"
+      - app-bootstrap:/var/www/bootstrap
+    networks:
+      - internal
+      - external
+    command: gosu www-data php artisan horizon
+    depends_on:
+      - db
+      - redis
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    networks:
+      - internal
+    command: --default-authentication-plugin=mysql_native_password
+    env_file:
+      - .env
+    volumes:
+      - "${SERVICE_PHOTO_PATH_DATA:-./data}/mysql:/var/lib/mysql"
+
+  redis:
+    image: redis:5-alpine
+    restart: unless-stopped
+    env_file:
+      - .env
+    volumes:
+      - "${SERVICE_PHOTO_PATH_DATA:-./data}/redis:/data"
+    networks:
+      - internal
+
+volumes:
+  db-data:
+  redis-data:
+  app-bootstrap:
+
+networks:
+  internal:
+    internal: true
+  external:
+    external: true

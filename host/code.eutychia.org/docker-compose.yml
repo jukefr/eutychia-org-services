@@ -1,0 +1,76 @@
+version: "3"
+services:
+  web:
+    image: "gitlab/gitlab-ee:latest"
+    restart: always
+    hostname: "${SERVICE_CODE_HOSTNAME:-code.eutychia.org}"
+    environment:
+      GITLAB_OMNIBUS_CONFIG: |
+        external_url '${SERVICE_CODE_URL:-https://code.eutychia.org}'
+        nginx['listen_port'] = 80
+        nginx['listen_https'] = false
+        pages_external_url "${SERVICE_PAGES_URL:-https://comfy.center}"
+        gitlab_pages['enable'] = false
+        pages_nginx['enable'] = true
+        pages_nginx['listen_port'] = 81
+        pages_nginx['listen_https'] = false
+        pages_nginx['redirect_http_to_https'] = false
+        gitlab_pages['internal_gitlab_server'] = "http://127.0.0.1:80"
+        registry_external_url 'https://registry.eutychia.org'
+        registry_nginx['redirect_http_to_https'] = false
+        registry_nginx['listen_port'] = 82
+        registry_nginx['listen_https'] = false
+        gitlab_kas['enable'] = true
+        gitlab_kas['gitlab_address'] = "http://code.eutychia.org"
+        prometheus['listen_address'] = '10.152.183.24:8080'
+    volumes:
+      - "${SERVICE_CODE_PATH_CONFIG:-./config}:/etc/gitlab"
+      - "${SERVICE_CODE_PATH_LOGS:-./logs}:/var/log/gitlab"
+      - "${SERVICE_CODE_PATH_DATA:-./data}:/var/opt/gitlab"
+      - "./pages:/mnt/pages"
+    logging:
+      driver: none
+    networks:
+      internal:
+      external:
+        ipv4_address: 172.31.0.4
+    labels:
+      - "traefik.enable=true"
+      - "traefik.docker.network=external"
+
+      - "traefik.tcp.routers.ssh-codeeutychiaorg.entrypoints=gitlab_ssh"
+      - "traefik.tcp.routers.ssh-codeeutychiaorg.rule=HostSNI(`*`)"
+      - "traefik.tcp.routers.ssh-codeeutychiaorg.service=ssh-codeeutychiaorg"
+      - "traefik.tcp.services.ssh-codeeutychiaorg.loadbalancer.server.port=22"
+
+      - "traefik.http.routers.web-codeeutychiaorg.entrypoints=web"
+      - "traefik.http.routers.web-codeeutychiaorg.rule=Host(`code.eutychia.org`)"
+      - "traefik.http.routers.web-codeeutychiaorg.service=web-codeeutychiaorg"
+      - "traefik.http.services.web-codeeutychiaorg.loadbalancer.server.port=80"
+
+      # - "traefik.http.routers.web-comfycenter.entrypoints=web"
+      # - "traefik.http.routers.web-comfycenter.rule=Host(`kay.comfy.center`)"
+      # - "traefik.http.routers.web-comfycenter.service=web-comfycenter"
+      # - "traefik.http.services.web-comfycenter.loadbalancer.server.port=81"
+
+      - "traefik.http.routers.web-registryeutychiaorg.entrypoints=web"
+      - "traefik.http.routers.web-registryeutychiaorg.rule=Host(`registry.eutychia.org`)"
+      - "traefik.http.routers.web-registryeutychiaorg.service=web-registryeutychiaorg"
+      - "traefik.http.services.web-registryeutychiaorg.loadbalancer.server.port=82"
+  gitlab-runner:
+    image: "gitlab/gitlab-runner:latest"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./runner:/etc/gitlab-runner
+    restart: unless-stopped
+    logging:
+      driver: none
+    networks:
+      - internal
+      - external
+
+networks:
+  internal:
+    internal: true
+  external:
+    external: true

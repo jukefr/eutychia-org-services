@@ -1,0 +1,219 @@
+{
+  "logging": {
+    "logs": {
+      "default": {
+        "writer": {
+          "filename": "/dev/null",
+          "output": "file"
+        }
+      }
+    }
+  },
+  "apps": {
+    "layer4": {
+      "servers": {
+        "gitlabSSH": {
+          "listen": [":22"],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "proxy",
+                  "upstreams": [
+                    {
+                      "dial": ["10.8.0.1:2222"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "gaming": {
+          "listen": [":25565"],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "proxy",
+                  "upstreams": [
+                    {
+                      "dial": ["10.8.0.1:25565"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "wowlogin": {
+          "listen": [":3724"],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "proxy",
+                  "upstreams": [
+                    {
+                      "dial": ["10.8.0.1:3724"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "wowworld": {
+          "listen": [":8085"],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "proxy",
+                  "upstreams": [
+                    {
+                      "dial": ["10.8.0.1:8085"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        },
+        "peertubeStreaming": {
+          "listen": [":1935"],
+          "routes": [
+            {
+              "handle": [
+                {
+                  "handler": "proxy",
+                  "upstreams": [
+                    {
+                      "dial": ["10.8.0.1:1935"]
+                    }
+                  ]
+                }
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "http": {
+      "servers": {
+        "main": {
+          "listen": [":443"],
+          "routes": [
+            {
+              "match": [
+                {
+                  "host": ["*.eutychia.org"]
+                }
+              ],
+              "group": "jukefr",
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "reverse_proxy",
+                          "upstreams": [
+                            {
+                              "dial": "10.8.0.1:80"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            },
+            {
+              "match": [
+                {
+                  "host": [
+                    "typeof.gay",
+                    "*.typeof.gay",
+                    "juke.fr",
+                    "*.juke.fr",
+                    "yasbitch.es",
+                    "*.yasbitch.es",
+                    "eutychia.org",
+                    "comfy.center",
+                    "*.comfy.center",
+                    "pronoms.fr",
+                    "*.pronoms.fr"
+                  ]
+                }
+              ],
+              "group": "jukefr",
+              "handle": [
+                {
+                  "handler": "subroute",
+                  "routes": [
+                    {
+                      "handle": [
+                        {
+                          "handler": "reverse_proxy",
+                          "upstreams": [
+                            {
+                              "dial": "10.8.0.100:80"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ],
+              "terminal": true
+            }
+          ]
+        }
+      }
+    },
+    "tls": {
+      "automation": {
+        "policies": [
+          {
+            "subjects": [
+              "juke.fr",
+              "*.juke.fr",
+              "comfy.center",
+              "*.comfy.center",
+              "eutychia.org",
+              "*.eutychia.org",
+              "typeof.gay",
+              "*.typeof.gay",
+              "yasbitch.es",
+              "*.yasbitch.es",
+              "pronoms.fr",
+              "*.pronoms.fr"
+            ],
+            "issuers": [
+              {
+                "module": "acme",
+                "challenges": {
+                  "dns": {
+                    "provider": {
+                      "name": "gandi",
+                      "api_token": "{$GANDI_API_TOKEN}"
+                    }
+                  }
+                }
+              },
+              {
+                "email": "caddy@juke.fr",
+                "module": "zerossl"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}
