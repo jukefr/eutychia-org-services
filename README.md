@@ -1,78 +1,31 @@
-# [eutychia-org-services](https://code.juke.fr/kay/eutychia-org-services)
-docker-compose service files and caddy reverse proxy config for eutychia.org
+# eutychia-org-services
+
+Self-hosted infrastructure definitions for `eutychia.org`, combining Docker Compose services behind Traefik on a home server with a WireGuard-linked Caddy reverse proxy on a VPS.
 
 ![Docker](https://img.shields.io/badge/Docker%20Compose-2496ED?style=flat-square&logo=docker&logoColor=white)
 ![Caddy](https://img.shields.io/badge/Caddy-1F88C0?style=flat-square&logo=caddy&logoColor=white)
 [![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](https://github.com/jukefr/eutychia-org-services/blob/main/LICENSE)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white)](https://ko-fi.com/cmoswipe)
 
-## features
+## Architecture
 
-- machine A (home computer)
-  - runs all services via docker-compose
-  - all services load-balanced by traefik
-  - is wireguard host
-- machine B (cheap vps)
-  - is wireguard client
-  - reverse-proxies all traffic with Caddy2
+- **Host machine (`host/`):** Runs the Docker Compose stacks behind Traefik (`host/_traefik/`) and terminates the WireGuard host side. Includes `host/crontab` for log cleanup and Nextcloud cron tasks.
+- **Proxy VPS (`proxy/`):** Connects over WireGuard and terminates public traffic with a custom Caddy 2 build (`layer4` + `gandi` DNS plugin) configured in `proxy/Caddyfile.json`.
 
-## machine a (host)
+## Setup notes
 
-requirements:
+### Host machine
 
-- docker
-- docker-compose
+Requires Docker and Docker Compose. Start `host/_traefik/` first, then bring up the individual service directories under `host/`.
 
-run:
+### Proxy VPS
 
-- first `./host/_traefik`
-- then all services in `./host/*`
+See `proxy/init.sh` for the initial VPS setup.
 
-there is `./host/crontab` ran as root to clean logs and run cron job for nextcloud until i make it a container thingy
-
-## machine b (proxy)
-
-see `./proxy/init.sh` for an idea of how to setup the proxy
-
-custom caddy build with
-
-- layer4
-- gandi dns
-
-easiest way is to go to https://caddyserver.com/download you can download custom builds
-
-the configuration i use is in `./proxy/Caddyfile.json`
-
-see https://github.com/libdns/gandi for how to generate creds and set `GANDI_API_KEY` environment var so that the service can access it (if running with systemd `systemctl edit caddy` and google how to add overrides to a system service)
-
-i use systemd and had to edit the caddy.service file because by default it uses Caddyfile
-
-there is no "json" adapter (don't try, wasted many time on that), instead you simply need to make sure the config file ends with `.json` and it should work (yeah because caddy devs really like to think filename suffixes make the format, cant just put json in Caddyfile directly) /rant
-
-## TODO
-
-- [ ] proper fix comfy center (wildcards without tls ???)
-
+1. Download a custom Caddy build from [caddyserver.com/download](https://caddyserver.com/download) with the `layer4` and `gandi` modules included.
+2. Export `GANDI_API_KEY` for DNS challenges (see [libdns/gandi](https://github.com/libdns/gandi)).
+3. Point the `caddy.service` systemd unit at `proxy/Caddyfile.json` (Caddy loads JSON config automatically based on the `.json` extension without an `--adapter` flag).
 
 ## License
 
 AGPL-3.0-or-later. See [LICENSE](./LICENSE).
-
-## Development
-
-To clone the repository locally:
-
-```bash
-$ git clone https://code.juke.fr/kay/eutychia-org-services.git
-```
-
-## Contributing
-
-More to come later.
-
-### Issues
-Open new issues by mailing [eutychia.gitlab+eutychia-org-services-issue@gmail.com](mailto:eutychia.gitlab+eutychia-org-services-issue@gmail.com)
-
----
-beep boop
-
